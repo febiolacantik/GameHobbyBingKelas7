@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake & Ladder : Hobby Quest</title>
+    <style>
+        /* ====================================================
+           CSS VARIABLES & RESET
+           ==================================================== */
+        :root {
+            --primary: #4fc3f7;
+            --secondary: #81c784;
+            --danger: #e57373;
+            --warning: #ffb74d;
+            --dark: #37474f;
+            --light: #f5f5f5;
+            --board-bg: #fff9c4;
+            --cell-1: #ffffff;
+            --cell-2: #e1f5fe;
+            --cell-3: #e8f5e9;
+            --cell-4: #fff3e0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--dark);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            outline: none;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+
+        button:active { transform: scale(0.95); }
+
+        /* ====================================================
+           SCREENS
+           ==================================================== */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .screen.active { display: flex; }
+
+        /* --- LOADING SCREEN --- */
+        #loadingScreen { background: var(--primary); color: white; z-index: 100; }
+        .spinner {
+            width: 50px; height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top: 5px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* --- MENU SCREEN --- */
+        #menuScreen { background: linear-gradient(to bottom, #4fc3f7, #29b6f6); }
+        .title-box {
+            background: white; padding: 20px 40px; border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2); text-align: center; margin-bottom: 40px;
+            border: 5px solid var(--warning);
+            animation: bounceIn 1s cubic-bezier(0.28, 0.84, 0.42, 1);
+        }
+        .title-box h1 { font-size: 2.5rem; color: var(--dark); margin-bottom: 5px;}
+        .title-box p { font-size: 1.2rem; color: #666;}
+        
+        .menu-btn {
+            background: white; color: var(--dark);
+            padding: 15px 40px; font-size: 1.5rem; border-radius: 30px;
+            margin: 10px; width: 250px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            display: flex; justify-content: space-between; align-items: center;
+            border: 3px solid transparent;
+        }
+        .menu-btn:hover { border-color: var(--warning); transform: translateY(-3px); }
+        .menu-btn.solo { background: var(--secondary); color: white; }
+        .menu-btn.duel { background: var(--warning); color: white; }
+        .menu-btn.squad { background: var(--danger); color: white; }
+
+        /* --- GAME SCREEN --- */
+        #gameScreen { flex-direction: row; padding: 10px; gap: 10px; background: transparent; }
+        
+        /* UI SIDEBAR (Stats & Controls) */
+        .sidebar {
+            flex: 1; display: flex; flex-direction: column; gap: 10px;
+            max-width: 300px; height: 100%; justify-content: center;
+        }
+
+        .player-card {
+            background: white; padding: 10px; border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex;
+            align-items: center; gap: 10px; opacity: 0.5; transition: 0.3s;
+            border: 3px solid transparent;
+        }
+        .player-card.active { opacity: 1; border-color: var(--warning); transform: scale(1.05); }
+        .player-avatar { font-size: 2rem; }
+        .player-info { flex: 1; }
+        .player-name { font-weight: bold; font-size: 1.1rem; }
+        .player-score { font-size: 0.9rem; color: #666; }
+
+        .controls {
+            background: white; padding: 20px; border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center;
+        }
+        
+        .dice-container {
+            width: 80px; height: 80px; background: white; border-radius: 15px;
+            margin: 0 auto 15px auto; display: flex; justify-content: center; align-items: center;
+            font-size: 3rem; box-shadow: inset 0 0 10px rgba(0,0,0,0.1), 0 5px 15px rgba(0,0,0,0.2);
+            border: 2px solid #ddd; transition: 0.1s;
+        }
+        .dice-anim { animation: shake 0.5s infinite; }
+
+        .roll-btn {
+            background: var(--primary); color: white; padding: 12px 20px;
+            font-size: 1.2rem; border-radius: 10px; width: 100%;
+            box-shadow: 0 4px 0 #0288d1; margin-bottom: 10px;
+        }
+        .roll-btn:active { transform: translateY(4px); box-shadow: 0 0 0 #0288d1; }
+        .roll-btn:disabled { background: #ccc; box-shadow: 0 4px 0 #999; cursor: not-allowed; transform: none; }
+
+        /* GAME BOARD */
+        .board-container {
+            position: relative;
+            width: 90vmin; height: 90vmin;
+            max-width: 800px; max-height: 800px;
+            background: var(--board-bg);
+            border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border: 8px solid var(--dark);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(10, 1fr);
+            width: 100%; height: 100%;
+        }
+
+        .cell {
+            border: 1px solid rgba(0,0,0,0.1);
+            display: flex; justify-content: flex-end; align-items: flex-end;
+            padding: 2px 4px; font-size: 0.8rem; font-weight: bold; color: rgba(0,0,0,0.3);
+            position: relative;
+        }
+        
+        /* Token Player */
+        .token {
+            position: absolute;
+            width: 8%; height: 8%;
+            font-size: 1.5rem; display: flex; justify-content: center; align-items: center;
+            transition: top 0.3s ease, left 0.3s ease;
+            z-index: 5; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* SVG Overlay for Snakes & Ladders */
+        svg.overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 2;
+        }
+
+        /* Top Buttons */
+        .top-bar {
+            position: absolute; top: 10px; right: 10px;
+            display: flex; gap: 10px; z-index: 20;
+        }
+        .icon-btn {
+            background: white; border-radius: 50%; width: 40px; height: 40px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.2rem; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* ====================================================
+           MODALS (Question, Alert, GameOver)
+           ==================================================== */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(3px);
+            display: none; justify-content: center; align-items: center; z-index: 50;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: white; padding: 25px; border-radius: 20px;
+            width: 90%; max-width: 500px; text-align: center;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.3);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Question Specific */
+        .q-header { display: flex; justify-content: space-between; margin-bottom: 15px; color: #666;}
+        .q-text { font-size: 1.4rem; font-weight: bold; margin-bottom: 20px; line-height: 1.4;}
+        .q-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .opt-btn {
+            background: var(--light); padding: 15px; border-radius: 10px; font-size: 1.1rem;
+            border: 2px solid #ddd;
+        }
+        .opt-btn:hover { background: #e3f2fd; border-color: var(--primary); }
+        .opt-btn.correct { background: var(--secondary); color: white; border-color: #388e3c; }
+        .opt-btn.wrong { background: var(--danger); color: white; border-color: #d32f2f; }
+
+        /* TTS Button */
+        .tts-btn { background: var(--warning); color: white; padding: 5px 10px; border-radius: 8px; font-size: 0.9rem;}
+
+        /* Alert Specific */
+        #alertIcon { font-size: 4rem; margin-bottom: 10px; }
+        #alertTitle { font-size: 1.8rem; margin-bottom: 10px; }
+        #alertMsg { font-size: 1.1rem; color: #555; margin-bottom: 20px;}
+        .primary-btn { background: var(--primary); color: white; padding: 10px 20px; border-radius: 10px; font-size: 1.2rem;}
+
+        /* ====================================================
+           ANIMATIONS & EFFECTS
+           ==================================================== */
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-15deg); } 75% { transform: rotate(15deg); } }
+        @keyframes bounceIn { 0% { transform: scale(0.3); opacity: 0; } 50% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        
+        .shake-screen { animation: shakeScreen 0.4s; }
+        @keyframes shakeScreen { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
+        /* Confetti Canvas */
+        #confetti { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 90; display: none;}
+
+        /* ====================================================
+           RESPONSIVE DESIGN
+           ==================================================== */
+        @media (max-width: 768px) {
+            #gameScreen { flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 50px;}
+            .sidebar { flex-direction: row; max-width: 100%; height: auto; flex-wrap: wrap; justify-content: center;}
+            .player-card { padding: 5px; min-width: 120px; }
+            .player-name { font-size: 0.9rem; }
+            .controls { padding: 10px; width: 100%; max-width: 400px; display: flex; align-items: center; gap: 10px;}
+            .dice-container { margin: 0; width: 60px; height: 60px; font-size: 2rem;}
+            .board-container { width: 95vw; height: 95vw; }
+            .q-options { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- AUDIO SYSTEM (Synthesized) -> Diatur di JS -->
+    
+    <!-- CONFETTI CANVAS -->
+    <canvas id="confetti"></canvas>
+
+    <!-- LOADING SCREEN -->
+    <div id="loadingScreen" class="screen active">
+        <div class="spinner"></div>
+        <h2 style="margin-top: 20px;">Loading Game...</h2>
+    </div>
+
+    <!-- MENU SCREEN -->
+    <div id="menuScreen" class="screen">
+        <div class="title-box">
+            <h1>🐍 Snake & Ladder 🪜</h1>
+            <p>Hobby Quest - English Grade 7</p>
+        </div>
+        
+        <button class="menu-btn solo" onclick="startGame('solo')">
+            <span>👤 Solo Mode</span> <span>▶</span>
+        </button>
+        <button class="menu-btn duel" onclick="startGame('duel')">
+            <span>👥 Duel Mode (2P)</span> <span>▶</span>
+        </button>
+        <button class="menu-btn squad" onclick="startGame('squad')">
+            <span>👨‍👩‍👧‍👦 Squad Mode (4P)</span> <span>▶</span>
+        </button>
+        
+        <div style="margin-top: 30px; color: white; font-size: 0.9rem; text-align: center;">
+            <p>Jawab pertanyaan Bahasa Inggris untuk maju!</p>
+            <p>Salah jawab = Mundur 2 langkah ⚠️</p>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="gameScreen" class="screen">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <button class="icon-btn" onclick="toggleBGM()" id="bgmBtn">🎵</button>
+            <button class="icon-btn" onclick="toggleFullscreen()">🔲</button>
+            <button class="icon-btn" onclick="backToMenu()" style="color: var(--danger)">✖</button>
+        </div>
+
+        <!-- Sidebar Stats -->
+        <div class="sidebar" id="playersUI">
+            <!-- Injected by JS -->
+        </div>
+
+        <!-- Board -->
+        <div class="board-container" id="boardContainer">
+            <div class="grid" id="grid"></div>
+            <svg class="overlay" id="svgOverlay"></svg>
+            <!-- Tokens will be injected here -->
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div class="dice-container" id="dice">🎲</div>
+            <button class="roll-btn" id="rollBtn" onclick="rollDice()">ROLL DICE</button>
+            <div id="turnIndicator" style="margin-top: 5px; font-weight: bold; color: var(--primary);">Player 1's Turn</div>
+        </div>
+    </div>
+
+    <!-- QUESTION MODAL -->
+    <div class="modal-overlay" id="questionModal">
+        <div class="modal">
+            <div class="q-header">
+                <span id="qCategory">Vocabulary</span>
+                <button class="tts-btn" onclick="speakQuestion()">🔊 Dengarkan</button>
+            </div>
+            <div class="q-text" id="qText">What is your hobby?</div>
+            <div class="q-options" id="qOptions">
+                <!-- Injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ALERT MODAL -->
+    <div class="modal-overlay" id="alertModal">
+        <div class="modal">
+            <div id="alertIcon">🌟</div>
+            <h2 id="alertTitle">Correct!</h2>
+            <p id="alertMsg">You got bonus points.</p>
+            <button class="primary-btn" onclick="closeAlert()">Continue</button>
+        </div>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+        /* ====================================================
+           DATA & MATERI SOAL (40 Soal Bahasa Inggris SMP Kls 7)
+           ==================================================== */
+        const allQuestions = [
+            { q: "I love reading books. My hobby is...", options: ["Reading", "Swimming", "Cooking", "Singing"], correct: 0 },
+            { q: "What do you need if your hobby is fishing?", options: ["Fishing rod", "Racket", "Guitar", "Canvas"], correct: 0 },
+            { q: "My brother likes making food. His hobby is...", options: ["Cooking", "Dancing", "Cycling", "Painting"], correct: 0 },
+            { q: "Translate to English: 'Hobi saya adalah berenang'.", options: ["My hobby is swimming", "I like sleeping", "My hobby is cycling", "I enjoy singing"], correct: 0 },
+            { q: "X: What is your hobby? <br> Y: ... hobby is playing football.", options: ["My", "Your", "His", "Her"], correct: 0 },
+            { q: "Rina likes moving her body to the music. Her hobby is...", options: ["Dancing", "Reading", "Fishing", "Writing"], correct: 0 },
+            { q: "If you like capturing pictures using a camera, your hobby is...", options: ["Photography", "Painting", "Drawing", "Browsing"], correct: 0 },
+            { q: "A: Do you like gardening? <br> B: Yes, I...", options: ["Do", "Am", "Like", "Does"], correct: 0 },
+            { q: "What equipment is used for playing badminton?", options: ["Racket and shuttlecock", "Ball and net", "Bat and ball", "Stick and ball"], correct: 0 },
+            { q: "Sinta loves planting flowers in the yard. Her hobby is...", options: ["Gardening", "Cooking", "Sweeping", "Playing"], correct: 0 },
+            { q: "I enjoy riding my bicycle in the park. My hobby is...", options: ["Cycling", "Driving", "Running", "Walking"], correct: 0 },
+            { q: "He is good at drawing pictures. He uses...", options: ["Pencil and paper", "Spoon and fork", "Needle and thread", "Keyboard and mouse"], correct: 0 },
+            { q: "Complete the dialogue: <br> Andi: '... do you do in your free time?' <br> Budi: 'I play games.'", options: ["What", "Where", "When", "Who"], correct: 0 },
+            { q: "Which one is NOT a hobby?", options: ["Doing homework", "Collecting stamps", "Playing chess", "Hiking"], correct: 0 },
+            { q: "I like listening to music. I always use my...", options: ["Earphones", "Glasses", "Shoes", "Helmet"], correct: 0 },
+            { q: "If your hobby is singing, you usually hold a...", options: ["Microphone", "Spatula", "Book", "Broom"], correct: 0 },
+            { q: "My grandfather likes collecting old coins. His hobby is...", options: ["Collecting coins", "Saving money", "Selling coins", "Making money"], correct: 0 },
+            { q: "Budi goes to the mountain every holiday. His hobby is...", options: ["Hiking", "Swimming", "Surfing", "Diving"], correct: 0 },
+            { q: "A: What do you like doing? <br> B: I enjoy ... kites.", options: ["Flying", "Playing", "Making", "Buying"], correct: 0 },
+            { q: "She loves water. She goes to the pool every Sunday. Her hobby is...", options: ["Swimming", "Fishing", "Sailing", "Bathing"], correct: 0 },
+            { q: "Which activity needs an oven and flour?", options: ["Baking", "Frying", "Boiling", "Grilling"], correct: 0 },
+            { q: "To play chess, you need...", options: ["A chessboard", "A ball", "A racket", "A net"], correct: 0 },
+            { q: "Dina likes writing stories. Her hobby is...", options: ["Writing", "Reading", "Speaking", "Listening"], correct: 0 },
+            { q: "Arrange these words: like - I - playing - guitar.", options: ["I like playing guitar", "Playing guitar I like", "I playing like guitar", "Guitar playing I like"], correct: 0 },
+            { q: "He plays mobile legends every night. His hobby is...", options: ["Gaming", "Studying", "Working", "Watching"], correct: 0 },
+            { q: "Translate: 'Do you like singing?'", options: ["Apakah kamu suka menyanyi?", "Apakah kamu suka menari?", "Apakah kamu suka bermain?", "Apakah kamu suka membaca?"], correct: 0 },
+            { q: "If you like watching movies, you go to the...", options: ["Cinema", "Hospital", "School", "Market"], correct: 0 },
+            { q: "What is the English word for 'Memancing'?", options: ["Fishing", "Swimming", "Surfing", "Diving"], correct: 0 },
+            { q: "X: Does she like cooking? <br> Y: No, she...", options: ["Doesn't", "Don't", "Isn't", "Aren't"], correct: 0 },
+            { q: "They like playing football. They play it in the...", options: ["Field", "Kitchen", "Bedroom", "Bathroom"], correct: 0 },
+            { q: "My sister has many dolls. Her hobby is ... dolls.", options: ["Collecting", "Making", "Selling", "Breaking"], correct: 0 },
+            { q: "I need a tent, a sleeping bag, and a flashlight. My hobby is...", options: ["Camping", "Hiking", "Fishing", "Cycling"], correct: 0 },
+            { q: "A: ... is your favorite hobby? <br> B: My favorite hobby is drawing.", options: ["What", "Why", "How", "Who"], correct: 0 },
+            { q: "Translate: 'Saya menikmati bermain gitar'.", options: ["I enjoy playing guitar", "I enjoy playing piano", "I like playing football", "I hate playing guitar"], correct: 0 },
+            { q: "If someone loves making clothes, their hobby is...", options: ["Sewing", "Drawing", "Cooking", "Washing"], correct: 0 },
+            { q: "Which hobby uses a board and wheels?", options: ["Skateboarding", "Cycling", "Surfing", "Skiing"], correct: 0 },
+            { q: "He is in the kitchen with vegetables and meat. He is...", options: ["Cooking", "Eating", "Cleaning", "Washing"], correct: 0 },
+            { q: "A hobby where you make physical objects from wood is...", options: ["Carpentry", "Pottery", "Painting", "Gardening"], correct: 0 },
+            { q: "Which expression is used to ask about a hobby?", options: ["What do you do in your free time?", "What is your name?", "Where do you live?", "How old are you?"], correct: 0 },
+            { q: "I enjoy ... the internet to find new information.", options: ["Browsing", "Reading", "Watching", "Typing"], correct: 0 }
+        ];
+
+        /* ====================================================
+           GAME STATE & CONFIG
+           ==================================================== */
+        const BOARD_SIZE = 100;
+        const GRID_W = 10;
+        
+        // Snakes: Start -> End (Start > End)
+        const snakes = { 16: 6, 46: 25, 49: 11, 62: 19, 64: 60, 74: 53, 89: 68, 92: 88, 95: 75, 99: 80 };
+        // Ladders: Start -> End (Start < End)
+        const ladders = { 2: 38, 7: 14, 8: 31, 15: 26, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 78: 98, 87: 94 };
+
+        const tokens = ['🤖', '🦊', '🐯', '🐼']; // Emojis for players
+        const colors = ['#4fc3f7', '#ffb74d', '#e57373', '#81c784'];
+
+        let state = {
+            mode: 'solo', // solo, duel, squad
+            players: [],
+            turn: 0,
+            isAnimating: false,
+            questions: [],
+            targetCellAfterQuestion: null,
+            penaltyMode: false
+        };
+
+        /* ====================================================
+           AUDIO ENGINE (Web Audio API)
+           ==================================================== */
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let bgmOsc = null;
+        let isBgmPlaying = false;
+
+        function playTone(freq, type, duration, vol=0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const sfx = {
+            roll: () => { playTone(400, 'square', 0.1); setTimeout(()=>playTone(600, 'square', 0.1), 100); },
+            move: () => playTone(300, 'sine', 0.1, 0.05),
+            ladder: () => { for(let i=0;i<5;i++) setTimeout(()=>playTone(400+i*100, 'triangle', 0.1), i*100); },
+            snake: () => { for(let i=0;i<5;i++) setTimeout(()=>playTone(300-i*30, 'sawtooth', 0.15), i*150); },
+            correct: () => { playTone(523.25, 'sine', 0.1); setTimeout(()=>playTone(659.25, 'sine', 0.2), 100); },
+            wrong: () => { playTone(200, 'sawtooth', 0.3); setTimeout(()=>playTone(150, 'sawtooth', 0.4), 200); },
+            win: () => { for(let i=0;i<10;i++) setTimeout(()=>playTone(400+Math.random()*400, 'square', 0.1), i*100); }
+        };
+
+        function toggleBGM() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            if(isBgmPlaying) {
+                if(bgmOsc) bgmOsc.stop();
+                isBgmPlaying = false;
+                document.getElementById('bgmBtn').innerText = '🔇';
+            } else {
+                // Simple repeating retro pattern
+                bgmOsc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                bgmOsc.type = 'triangle';
+                gain.gain.value = 0.02;
+                bgmOsc.connect(gain);
+                gain.connect(audioCtx.destination);
+                bgmOsc.frequency.setValueAtTime(220, audioCtx.currentTime);
+                // Create a basic loop using setInterval (dirty but works for single file without assets)
+                window.bgmInterval = setInterval(() => {
+                    if(!isBgmPlaying) { clearInterval(window.bgmInterval); return; }
+                    bgmOsc.frequency.setValueAtTime([220, 261, 329, 392][Math.floor(Math.random()*4)], audioCtx.currentTime);
+                }, 500);
+                bgmOsc.start();
+                isBgmPlaying = true;
+                document.getElementById('bgmBtn').innerText = '🎵';
+            }
+        }
+
+        // Text to Speech
+        function speakQuestion() {
+            const text = document.getElementById('qText').innerText;
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /* ====================================================
+           INITIALIZATION & BOARD GENERATION
+           ==================================================== */
+        
+        window.onload = () => {
+            setTimeout(() => {
+                document.getElementById('loadingScreen').classList.remove('active');
+                document.getElementById('menuScreen').classList.add('active');
+            }, 1000);
+            generateBoardUI();
+        };
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame(mode) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            document.getElementById('menuScreen').classList.remove('active');
+            document.getElementById('gameScreen').classList.add('active');
+            
+            state.mode = mode;
+            state.questions = shuffle([...allQuestions]);
+            state.turn = 0;
+            state.isAnimating = false;
+
+            // Setup Players
+            let numPlayers = mode === 'solo' ? 2 : (mode === 'duel' ? 2 : 4);
+            state.players = [];
+            for(let i=0; i<numPlayers; i++) {
+                state.players.push({
+                    id: i,
+                    name: (mode === 'solo' && i === 1) ? 'Bot 🤖' : `Player ${i+1}`,
+                    isBot: (mode === 'solo' && i === 1),
+                    pos: 0, // Starts outside
+                    score: 0,
+                    token: tokens[i],
+                    color: colors[i]
+                });
+            }
+
+            renderPlayersUI();
+            resetBoard();
+            updateTurnUI();
+            drawSnakesAndLadders();
+        }
+
+        function generateBoardUI() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            // Boustrophedon pattern (alternating directions)
+            for (let row = 9; row >= 0; row--) {
+                for (let col = 0; col < 10; col++) {
+                    let cellNum;
+                    if (row % 2 !== 0) {
+                        cellNum = row * 10 + col + 1; // Left to right
+                    } else {
+                        cellNum = row * 10 + (9 - col) + 1; // Right to left
+                    }
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${cellNum}`;
+                    cell.innerText = cellNum;
+                    // Color pattern
+                    cell.style.backgroundColor = `var(--cell-${(cellNum % 4) + 1})`;
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function drawSnakesAndLadders() {
+            const svg = document.getElementById('svgOverlay');
+            svg.innerHTML = '';
+            
+            const getCoords = (cellNum) => {
+                const cell = document.getElementById(`cell-${cellNum}`);
+                const rect = cell.getBoundingClientRect();
+                const boardRect = document.getElementById('boardContainer').getBoundingClientRect();
+                return {
+                    x: rect.left - boardRect.left + rect.width / 2,
+                    y: rect.top - boardRect.top + rect.height / 2
+                };
+            };
+
+            // Needs slight delay to ensure DOM is rendered for accurate coords
+            setTimeout(() => {
+                // Draw Ladders
+                for (const [start, end] of Object.entries(ladders)) {
+                    const p1 = getCoords(start);
+                    const p2 = getCoords(end);
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('x1', p1.x); line.setAttribute('y1', p1.y);
+                    line.setAttribute('x2', p2.x); line.setAttribute('y2', p2.y);
+                    line.setAttribute('stroke', '#8d6e63'); // Brown
+                    line.setAttribute('stroke-width', '10');
+                    line.setAttribute('stroke-dasharray', '10, 5');
+                    svg.appendChild(line);
+                }
+                // Draw Snakes
+                for (const [start, end] of Object.entries(snakes)) {
+                    const p1 = getCoords(start);
+                    const p2 = getCoords(end);
+                    // Draw curved line for snake
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const mx = (p1.x + p2.x) / 2 + 30; // curve offset
+                    const my = (p1.y + p2.y) / 2;
+                    path.setAttribute('d', `M ${p1.x} ${p1.y} Q ${mx} ${my} ${p2.x} ${p2.y}`);
+                    path.setAttribute('stroke', '#4caf50'); // Green
+                    path.setAttribute('stroke-width', '8');
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke-linecap', 'round');
+                    svg.appendChild(path);
+                }
+            }, 100);
+        }
+
+        function resetBoard() {
+            // Remove existing tokens
+            document.querySelectorAll('.token').forEach(t => t.remove());
+            // Create fresh tokens
+            state.players.forEach(p => {
+                const t = document.createElement('div');
+                t.className = 'token';
+                t.id = `token-${p.id}`;
+                t.innerText = p.token;
+                document.getElementById('boardContainer').appendChild(t);
+                placeToken(p.id, 0); // Hide initially or put at start
+            });
+        }
+
+        function renderPlayersUI() {
+            const container = document.getElementById('playersUI');
+            container.innerHTML = '';
+            state.players.forEach(p => {
+                const div = document.createElement('div');
+                div.className = `player-card ${p.id === state.turn ? 'active' : ''}`;
+                div.id = `pcard-${p.id}`;
+                div.style.borderLeft = `5px solid ${p.color}`;
+                div.innerHTML = `
+                    <div class="player-avatar">${p.token}</div>
+                    <div class="player-info">
+                        <div class="player-name">${p.name}</div>
+                        <div class="player-score">Pos: <span id="pos-${p.id}">0</span> | XP: <span id="xp-${p.id}">0</span></div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateTurnUI() {
+            // Update Cards
+            document.querySelectorAll('.player-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(`pcard-${state.turn}`).classList.add('active');
+            
+            const cp = state.players[state.turn];
+            const ind = document.getElementById('turnIndicator');
+            ind.innerText = `${cp.name}'s Turn`;
+            ind.style.color = cp.color;
+
+            const btn = document.getElementById('rollBtn');
+            if (cp.isBot) {
+                btn.disabled = true;
+                btn.innerText = 'Bot is thinking...';
+                setTimeout(rollDice, 1500);
+            } else {
+                btn.disabled = false;
+                btn.innerText = 'ROLL DICE 🎲';
+            }
+        }
+
+        /* ====================================================
+           GAMEPLAY LOGIC
+           ==================================================== */
+        
+        function getCellCoords(cellNum) {
+            if(cellNum < 1) return { top: '90%', left: '-10%' }; // Start pos
+            const cell = document.getElementById(`cell-${cellNum}`);
+            const width = 10; // 10% per cell in grid
+            const height = 10;
+            
+            // Calculate grid logical position
+            const row = Math.floor((cellNum - 1) / 10); // 0 to 9 (bottom to top logical)
+            const col = (cellNum - 1) % 10;
+            
+            let visualRow = 9 - row; // CSS grid row (0 is top)
+            let visualCol = row % 2 === 0 ? col : (9 - col); // Boustrophedon
+            
+            return {
+                top: `${visualRow * 10}%`,
+                left: `${visualCol * 10}%`
+            };
+        }
+
+        function placeToken(playerId, cellNum) {
+            const token = document.getElementById(`token-${playerId}`);
+            const coords = getCellCoords(cellNum);
+            // Offset slightly so tokens don't overlap exactly
+            const offset = [-10, 10, -5, 5];
+            token.style.top = `calc(${coords.top} + ${offset[playerId]}px)`;
+            token.style.left = `calc(${coords.left} + ${offset[playerId]}px)`;
+            
+            if(cellNum > 0) {
+                document.getElementById(`pos-${playerId}`).innerText = cellNum;
+            }
+        }
+
+        const delay = ms => new Promise(res => setTimeout(res, ms));
+
+        async function rollDice() {
+            if(state.isAnimating) return;
+            state.isAnimating = true;
+            document.getElementById('rollBtn').disabled = true;
+
+            const cp = state.players[state.turn];
+            const diceEl = document.getElementById('dice');
+            
+            // Animasi dadu
+            sfx.roll();
+            diceEl.classList.add('dice-anim');
+            let result = 1;
+            for(let i=0; i<10; i++) {
+                result = Math.floor(Math.random() * 6) + 1;
+                diceEl.innerText = ['⚀','⚁','⚂','⚃','⚄','⚅'][result-1];
+                await delay(50);
+            }
+            diceEl.classList.remove('dice-anim');
+            
+            await delay(500);
+            
+            let target = cp.pos + result;
+            if(target > 100) {
+                // Bounce back if > 100
+                const overshoot = target - 100;
+                target = 100 - overshoot;
+            }
+
+            // Move piece step by step
+            for(let i = cp.pos + 1; i <= (cp.pos < target ? target : cp.pos); i++) {
+                sfx.move();
+                cp.pos = cp.pos < target ? i : cp.pos - 1; // Handle bounce back visually (simplified)
+                if(cp.pos < target) {
+                    cp.pos = i;
+                } else {
+                    // Logic untuk jalan mundur jika dadu berlebih
+                    let step = target > cp.pos ? 1 : -1;
+                    cp.pos += step;
+                }
+                
+                placeToken(cp.id, cp.pos);
+                await delay(300);
+            }
+            
+            cp.pos = target; // Ensure exact final position
+            placeToken(cp.id, cp.pos);
+            await delay(300);
+
+            // Check Win
+            if(cp.pos === 100) {
+                triggerWin(cp);
+                return;
+            }
+
+            // Normal space -> ask question before Snake/Ladder logic
+            triggerQuestion(cp.pos);
+        }
+
+        function triggerQuestion(cellNum) {
+            // Pick a question
+            if(state.questions.length === 0) {
+                state.questions = shuffle([...allQuestions]); // Refill
+            }
+            const qData = state.questions.pop();
+            
+            // Save correct answer text before shuffling
+            const correctText = qData.options[qData.correct];
+            
+            // Shuffle options for display
+            let displayOptions = shuffle([...qData.options]);
+            let correctIndexDisplay = displayOptions.indexOf(correctText);
+
+            document.getElementById('qText').innerHTML = qData.q;
+            const optsContainer = document.getElementById('qOptions');
+            optsContainer.innerHTML = '';
+            
+            displayOptions.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerHTML = opt;
+                btn.onclick = () => handleAnswer(idx === correctIndexDisplay, btn);
+                optsContainer.appendChild(btn);
+            });
+
+            document.getElementById('questionModal').classList.add('active');
+
+            // Auto-answer for Bot
+            const cp = state.players[state.turn];
+            if(cp.isBot) {
+                setTimeout(() => {
+                    // Bot has 70% chance to be right
+                    const isRight = Math.random() > 0.3;
+                    const btns = document.querySelectorAll('.opt-btn');
+                    if(isRight) {
+                        btns[correctIndexDisplay].click();
+                    } else {
+                        let wrongIdx = correctIndexDisplay === 0 ? 1 : 0;
+                        btns[wrongIdx].click();
+                    }
+                }, 2000);
+            }
+        }
+
+        async function handleAnswer(isCorrect, btnElement) {
+            // Disable all buttons
+            document.querySelectorAll('.opt-btn').forEach(b => b.disabled = true);
+            
+            const cp = state.players[state.turn];
+
+            if(isCorrect) {
+                btnElement.classList.add('correct');
+                sfx.correct();
+                cp.score += 10;
+                document.getElementById(`xp-${cp.id}`).innerText = cp.score;
+                await delay(1000);
+                document.getElementById('questionModal').classList.remove('active');
+                
+                // Show Alert
+                showAlert('Jawaban Benar! 🌟', 'Excellent! You get 10 XP.', 'success');
+                await delay(1500);
+                closeAlert();
+
+                // Check Snake/Ladder AFTER correct answer
+                await checkSnakeLadder(cp);
+
+            } else {
+                btnElement.classList.add('wrong');
+                sfx.wrong();
+                // Shake effect
+                document.getElementById('gameScreen').classList.add('shake-screen');
+                setTimeout(()=> document.getElementById('gameScreen').classList.remove('shake-screen'), 400);
+
+                await delay(1000);
+                document.getElementById('questionModal').classList.remove('active');
+                
+                showAlert('Jawaban Salah! ❌', 'Oh no! Mundur 2 langkah.', 'danger');
+                await delay(1500);
+                closeAlert();
+
+                // Penalty: Move back 2 spaces
+                let target = Math.max(1, cp.pos - 2);
+                for(let i = cp.pos - 1; i >= target; i--) {
+                    cp.pos = i;
+                    placeToken(cp.id, cp.pos);
+                    sfx.move();
+                    await delay(300);
+                }
+                
+                // Check if penalty landed on snake/ladder
+                await checkSnakeLadder(cp);
+            }
+        }
+
+        async function checkSnakeLadder(player) {
+            let finalPos = player.pos;
+            let action = null;
+
+            if(ladders[player.pos]) {
+                finalPos = ladders[player.pos];
+                action = 'ladder';
+                showAlert('Naik Tangga! 🪜', 'Great job! Going UP!', 'success');
+            } else if(snakes[player.pos]) {
+                finalPos = snakes[player.pos];
+                action = 'snake';
+                showAlert('Digigit Ular! 🐍', 'Oops! Sliding DOWN!', 'danger');
+            }
+
+            if(action) {
+                await delay(1500);
+                closeAlert();
+                if(action === 'ladder') sfx.ladder();
+                if(action === 'snake') sfx.snake();
+                
+                // Smooth glide
+                player.pos = finalPos;
+                placeToken(player.id, player.pos);
+                await delay(800);
+            }
+
+            endTurn();
+        }
+
+        function endTurn() {
+            state.isAnimating = false;
+            state.turn = (state.turn + 1) % state.players.length;
+            updateTurnUI();
+        }
+
+        /* ====================================================
+           UI HELPERS
+           ==================================================== */
+        
+        function showAlert(title, msg, type) {
+            const modal = document.getElementById('alertModal');
+            document.getElementById('alertTitle').innerText = title;
+            document.getElementById('alertMsg').innerText = msg;
+            document.getElementById('alertIcon').innerText = type === 'success' ? '🌟' : '⚠️';
+            document.getElementById('alertTitle').style.color = type === 'success' ? 'var(--secondary)' : 'var(--danger)';
+            modal.classList.add('active');
+        }
+
+        function closeAlert() {
+            document.getElementById('alertModal').classList.remove('active');
+        }
+
+        function triggerWin(player) {
+            sfx.win();
+            fireConfetti();
+            showAlert(`🏆 ${player.name} WINS!`, `Score: ${player.score} XP`, 'success');
+            // Ubah tombol di alert untuk restart
+            const btn = document.querySelector('#alertModal .primary-btn');
+            btn.innerText = "Main Lagi";
+            btn.onclick = () => {
+                closeAlert();
+                backToMenu();
+                // Reset onclick behavior
+                btn.innerText = "Continue";
+                btn.onclick = closeAlert;
+            };
+        }
+
+        function backToMenu() {
+            document.getElementById('gameScreen').classList.remove('active');
+            document.getElementById('menuScreen').classList.add('active');
+            stopConfetti();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable full-screen mode: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        /* ====================================================
+           CONFETTI EFFECT (Vanilla JS Canvas)
+           ==================================================== */
+        let confettiRunning = false;
+        function fireConfetti() {
+            const canvas = document.getElementById('confetti');
+            const ctx = canvas.getContext('2d');
+            canvas.style.display = 'block';
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            const pieces = [];
+            const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
+            
+            for(let i=0; i<150; i++) {
+                pieces.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    w: Math.random() * 10 + 5,
+                    h: Math.random() * 10 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vy: Math.random() * 5 + 2,
+                    vx: Math.random() * 4 - 2,
+                    rot: Math.random() * 360,
+                    rotSpeed: Math.random() * 5 - 2
+                });
+            }
+
+            confettiRunning = true;
+            function render() {
+                if(!confettiRunning) return;
+                ctx.clearRect(0,0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.y += p.vy;
+                    p.x += p.vx;
+                    p.rot += p.rotSpeed;
+                    if(p.y > canvas.height) p.y = -20;
+                    
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot * Math.PI / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+                    ctx.restore();
+                });
+                requestAnimationFrame(render);
+            }
+            render();
+        }
+
+        function stopConfetti() {
+            confettiRunning = false;
+            document.getElementById('confetti').style.display = 'none';
+        }
+
+        // Handle Window Resize for Canvas and SVG
+        window.addEventListener('resize', () => {
+            if(state.players.length > 0 && !state.isAnimating) {
+                drawSnakesAndLadders();
+                state.players.forEach(p => {
+                    if(p.pos > 0) placeToken(p.id, p.pos);
+                });
+            }
+            const canvas = document.getElementById('confetti');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>
